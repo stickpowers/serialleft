@@ -1,0 +1,231 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:http/http.dart' as http;
+import 'package:flutter/services.dart' show rootBundle;
+import 'dart:typed_data';
+import 'dart:io';
+
+/// 뷰 모드 정의
+enum ViewMode {
+  normal,
+  common,
+  two,
+  three,
+  four,
+  five,
+  six,
+  seven,
+  eight,
+  nine
+}
+
+const String blynkToken = 'Yl3Fo0EeOEMTfFXTRRGgWR0gG20nNVOs';
+// 오른쪽 Yl3Fo0EeOEMTfFXTRRGgWR0gG20nNVOs
+// 왼쪽 KIMNz0mxgDXrIS24oBjjlZutRJ5SUF_n
+// 중간간 _cfsQybk2THVyNUjDLlCrhaQ-_NSVVVM
+// test   1L9mXg9GE7Ytu6eHi8sWZSdezFNOrBEe
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp();
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Blynk-Controlled UI',
+      theme: ThemeData(primarySwatch: Colors.blue),
+      home: SerialPortScreen(),
+      debugShowCheckedModeBanner: false,
+    );
+  }
+}
+
+/// 콘텐츠 아이템 모델
+class ContentItem {
+  final String imagePath;
+  final String text;
+  final int countdown;
+
+  // 기존 static 값
+  final List<String>? circleTexts;
+  final List<bool>? blinkFlags;
+  final List<Color>? circleColors;
+
+  // 분기용 빌더(있으면 이걸 우선 사용)
+  final List<String> Function()? circleTextsBuilder;
+  final List<bool> Function()? blinkFlagsBuilder;
+  final List<Color> Function()? circleColorsBuilder;
+
+  ContentItem({
+    required this.imagePath,
+    required this.text,
+    required this.countdown,
+    this.circleTexts,
+    this.blinkFlags,
+    this.circleColors,
+    this.circleTextsBuilder,
+    this.blinkFlagsBuilder,
+    this.circleColorsBuilder,
+  });
+}
+
+const List<Color> _leftPreset = [
+  Colors.yellow, // 좌상
+  Colors.red, // 우상
+  Colors.white, // 좌하
+  Colors.blue, // 우하
+];
+
+const List<Color> _middlePreset = [
+  Colors.white, // 좌하
+  Colors.yellow, // 우하
+  Colors.blue, // 좌상
+  Colors.green, // 우상
+];
+
+const List<Color> _rightPreset = [
+  Colors.white, // 좌상
+  Colors.blue, // 우상
+  Colors.red, // 좌하
+  Colors.green, // 우하
+];
+
+const List<String> lefttext = ['', '', '', ''];
+const List<String> middletext = ['', '', '', ''];
+const List<String> righttext = ['', '', '', ''];
+const List<bool> right = [false, false, false, true];
+const List<bool> middle = [false, false, false, true];
+const List<bool> left = [false, true, false, false];
+
+class PendingCommand {
+  final String pin;
+  final String cmd;
+  PendingCommand(this.pin, this.cmd);
+}
+
+class SerialPortScreen extends StatefulWidget {
+  const SerialPortScreen();
+
+  @override
+  _SerialPortScreenState createState() => _SerialPortScreenState();
+}
+
+class _SerialPortScreenState extends State<SerialPortScreen>
+    with TickerProviderStateMixin {
+  final Map<String, String> _lowerMap = {
+    'a': '깜빡이는 버튼을\n 누르고 계세요!',
+    'b': '시작 위치로\n돌아가세요',
+    'fail': '실패!',
+    'timeron': '게임 스타트!',
+    'gameover': '게임 종료!\n소지품 확인하세요.\n빨간버튼 누른 상태로 문열기',
+    'victory': '미션 성공\n 재시작 가능!',
+  };
+
+  List<ContentItem> get _contentItems => [
+        ContentItem(
+          imagePath: 'assets/images/1.png',
+          text: '신발을 벗었으면\n 다음 버튼을\n 누르세요',
+          circleTexts: ['', '다음', '', ''],
+          blinkFlags: [false, true, false, false],
+          circleColors: _rightPreset,
+          countdown: 0,
+        ),
+        ContentItem(
+          imagePath: 'assets/images/2.png',
+          text: '반드시 설명을\n 읽으세요',
+          circleTexts: ['', '', '', ''],
+          blinkFlags: [false, false, false, false],
+          circleColors: _rightPreset,
+          countdown: 7, //8,
+        ),
+        ContentItem(
+          imagePath: 'assets/images/3.png',
+          text: '반드시 설명을\n 읽으세요',
+          circleTexts: ['', '', '', ''],
+          blinkFlags: [false, false, false, false],
+          circleColors: _rightPreset,
+          countdown: 10, //10,
+        ),
+
+        ContentItem(
+          imagePath: 'assets/images/4.png',
+          text: '반드시 설명을\n 읽으세요',
+          circleTexts: ['', '', '', ''],
+          blinkFlags: [false, false, false, false],
+          circleColors: _rightPreset,
+          countdown: 7, //7,
+        ),
+        ContentItem(
+          imagePath: 'assets/images/5.png',
+          text: '반드시 설명을\n 읽으세요',
+          circleTexts: ['', '', '', ''],
+          blinkFlags: [false, false, false, false],
+          circleColors: _rightPreset,
+          countdown: 7, //7,
+        ),
+        ContentItem(
+          imagePath: 'assets/images/6.png',
+          text: '반드시 설명을\n 읽으세요',
+          circleTexts: ['', '', '', ''],
+          blinkFlags: [false, false, false, false],
+          circleColors: _rightPreset,
+          countdown: 5, //7,
+        ),
+        ContentItem(
+          imagePath: 'assets/images/7.png',
+          text: '반드시 설명을\n 읽으세요',
+          circleTexts: ['', '', '', ''],
+          blinkFlags: [false, false, false, false],
+          circleColors: _rightPreset,
+          countdown: 5, //7,
+        ),
+        ContentItem(
+          imagePath: 'assets/images/8.png',
+          text: '모드를\n 선택하세요.',
+          circleTextsBuilder: () {
+            switch (_branchIndex) {
+              case 0:
+                return ['준비중', '기본', '준비중', '준비중'];
+              case 1:
+                return ['준비중', '기본', '준비중', '준비중'];
+              case 2:
+                return ['준비중', '기본', '준비중', '준비중'];
+              //case 3: return ['준비중', '준비중', '준비중', '5인'];
+              default:
+                return ['준비중', '기본', '준비중', '준비중'];
+            }
+          },
+          blinkFlagsBuilder: () {
+            switch (_branchIndex) {
+              case 0:
+                return [false, true, false, false]; // 2인
+              case 1:
+                return [false, true, false, false]; // 3인
+              case 2:
+                return [false, true, false, false]; // 4인
+              //case 3: return [true,  false, false, true];  // 5인
+              default:
+                return [false, true, false, false];
+            }
+          },
+          circleColors: _rightPreset,
+          countdown: 0,
+        ),
+
+        ContentItem(
+          imagePath: 'assets/images/9.png',
+          text: '입구의\n 시작 버튼!',
+          circleTexts: ['', '', '', ''], // 첫 아이템 예시
+          blinkFlags: [false, false, false, false],
+          circleColors: _rightPreset,
+          countdown: 30,
+        ),
+        // … 나머지 아이템 …
+      ];
+
+
